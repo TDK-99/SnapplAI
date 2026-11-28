@@ -139,7 +139,7 @@ def _job_html_card(job):
       <div style="font-weight:bold; font-size:15px;">{html.escape(str(job['role']))} &mdash; {html.escape(str(job['company']))}</div>
       <div style="color:#777; font-size:13px; margin:4px 0;">{html.escape(str(job['city']))}, {html.escape(str(job['location']))} &middot; {html.escape(str(job['work_mode']))} &middot; score {job['score']}/10</div>
       <div style="font-size:14px; margin-bottom:6px;">{html.escape(str(job['a_summirize']))}</div>
-      <a href="{job['apply_link']}" style="font-size:13px;">Apply &rarr;</a>
+      <a href="{html.escape(str(job['apply_link']), quote=True)}" style="font-size:13px;">Apply &rarr;</a>
     </div>
 """
 
