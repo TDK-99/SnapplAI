@@ -93,6 +93,9 @@ Two attachments complete the report: a filtered Excel with all scraped jobs, and
 ---
  
 ## 🚀 Setup
+
+https://github.com/user-attachments/assets/eca9adf0-cbe4-4d1c-b250-d76eccfbe799
+
  
 1. Get a free API key from [Google AI Studio](https://aistudio.google.com/apikey)
 2. Generate an app password for your email (e.g. [Gmail App Password](https://myaccount.google.com/apppasswords)). For non-Gmail providers, set `SMTP_HOST`/`SMTP_PORT` in `.env` — e.g. Outlook/Office365 uses `smtp.office365.com` on port `587` (STARTTLS); Gmail defaults to `smtp.gmail.com` on `465` (SSL).
