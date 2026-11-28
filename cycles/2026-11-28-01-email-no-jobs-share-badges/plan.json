@@ -1,0 +1,392 @@
+{
+ "title": "Email: no-jobs help, share links, README badges",
+ "slug": "email-no-jobs-share-badges",
+ "task": "Integrate features 1-3 from the SnapplAI todo: dynamic README badges, 'No job? useful links', share button for postings. Features 4-7 are out.",
+ "date": "2026-11-28",
+ "round": 1,
+ "rev": 0,
+ "followUp": false,
+ "summary": "Three small improvements: the email always arrives (even with **zero jobs**, with tips built on your real settings), every job card can be **shared**, and the README gets **live badges**.",
+ "goal": "Make every SnapplAI run end in a useful email — matches you can share, or concrete next steps when nothing matched — and show the project's live status in the README.",
+ "intents": [
+  {
+   "id": "intent-no-crash",
+   "title": "Zero jobs never crashes the run",
+   "intent": "I want the pipeline to finish and send an email even when there is **nothing** to show: LinkedIn returns 0 jobs, the remote/hybrid filter removes everything, the city filter removes everything, or no job reaches `score_config`.",
+   "verify": {
+    "method": "unit",
+    "command": "pytest tests/test_ai_analyze.py tests/test_ai_summarize.py tests/test_smtp.py -v",
+    "expected": "New empty-case tests pass: no UnboundLocalError/KeyError, send_email is called with the no-jobs content"
+   },
+   "agentQuestions": [
+    {
+     "id": "skip-email",
+     "q": "When **0 jobs** are scraped, should the email still be sent (recommended: yes, so you know the run worked), or skipped silently?"
+    }
+   ],
+   "thread": [],
+   "final": {
+    "choice": "approve",
+    "grill": [
+     {
+      "id": "skip-email",
+      "q": "When **0 jobs** are scraped, should the email still be sent (recommended: yes, so you know the run worked), or skipped silently?",
+      "answer": "no beacuse is repsonse to next one, you ge tthe 6 link of userful tipes for improve your job research"
+     }
+    ],
+    "priority": 0
+   }
+  },
+  {
+   "id": "intent-no-jobs-help",
+   "title": "No-jobs email tells me what to do next",
+   "intent": "I want the no-jobs email to say **why** it is empty (counts, my current filters) and give me useful links: the same search on LinkedIn and tips to widen my settings — built from my real config values, not guessed.",
+   "verify": {
+    "method": "unit",
+    "command": "pytest tests/test_smtp.py -k no_jobs -v",
+    "expected": "The HTML part contains the LinkedIn search URL with my search_term/location and the current hours_old / score_config values"
+   },
+   "agentQuestions": [
+    {
+     "id": "extra-links",
+     "q": "Any **specific external link** you want in the 'useful links' list (e.g. a job-search-tips article you like)? If not, I use: same search on LinkedIn (last 7 days) + README tuning section."
+    }
+   ],
+   "thread": [],
+   "final": {
+    "choice": "approve",
+    "grill": [
+     {
+      "id": "extra-links",
+      "q": "Any **specific external link** you want in the 'useful links' list (e.g. a job-search-tips article you like)? If not, I use: same search on LinkedIn (last 7 days) + README tuning section.",
+      "answer": "you can use 4-6 link that are perfect for in improve generale job research on linkedi nand other"
+     }
+    ],
+    "priority": 1
+   }
+  },
+  {
+   "id": "intent-share",
+   "title": "I can share a job from the email",
+   "intent": "I want each job card in the email to have share links (LinkedIn, WhatsApp, email) that open with the job's title, company and apply link already filled in.",
+   "verify": {
+    "method": "unit",
+    "command": "pytest tests/test_smtp.py -k share -v",
+    "expected": "Each card has wa.me, linkedin share-offsite and mailto links with the URL-encoded apply link"
+   },
+   "thread": [],
+   "final": {
+    "choice": "approve",
+    "priority": 2
+   }
+  },
+  {
+   "id": "intent-badges",
+   "title": "README shows live project status",
+   "intent": "I want the README to show badges that update by themselves: CI status, latest release, last commit, stars.",
+   "verify": {
+    "method": "manual",
+    "command": "Open README.md preview on GitHub (or VS Code) after push",
+    "expected": "All new badges render (no 'invalid'/'not found'), CI badge shows passing on main"
+   },
+   "thread": [],
+   "final": {
+    "choice": "reject",
+    "answer": "we dont do that",
+    "priority": 3
+   }
+  }
+ ],
+ "discovered": [
+  {
+   "id": "found-crash",
+   "title": "Today, zero jobs = crash",
+   "summary": "job_all / count_id unbound in agentic_analyze; empty scrape breaks summarize",
+   "finding": "In `agentic_analyze`, when no job got a `score` column, `job_all` and `count_id` are never assigned → `UnboundLocalError` at `return`. If the scrape returns 0 rows, `agentic_summarize` fails on `jobs[\"summary\"]` (`KeyError`) before that. The 'No matching jobs' string in `send_email` is therefore never reached.",
+   "impact": "The no-jobs email only makes sense after these guards — they are part of this plan.",
+   "source": "src/ai_agents.py:172-195, src/ai_agents.py:50",
+   "final": {
+    "priority": 4
+   }
+  },
+  {
+   "id": "found-empty-list",
+   "title": "Score filter can produce an empty email",
+   "summary": "0 jobs above score_config → empty list → blank email",
+   "finding": "When jobs exist but none reaches `score_config`, `jobs_score` becomes `[]`; `send_email` treats it as a list and sends an email with **no cards and no message**.",
+   "impact": "The no-jobs block must trigger on an empty list too, not only on the string.",
+   "source": "src/ai_agents.py:188-192, src/smtp.py:44-49",
+   "final": {
+    "priority": 5
+   }
+  },
+  {
+   "id": "found-repo",
+   "title": "Repo is TDK-99/SnapplAI",
+   "finding": "The local remote still points to `AI-Linkedin-job-apply` (GitHub redirects), but the real slug is `TDK-99/SnapplAI`, latest release `v1.9.0`. Badges will use the real slug.",
+   "source": "gh repo view",
+   "final": {
+    "priority": 6
+   }
+  }
+ ],
+ "boundaries": [
+  {
+   "id": "boundary-scope",
+   "title": "Only features 1-3",
+   "boundary": "In scope: `main.py`, `src/ai_agents.py`, `src/smtp.py`, `README.md`, `tests/`. Out of scope: setup guide for non-tech users, dedup, trend dashboard, mailing list. **No new dependencies.** Not committed — left for your review.",
+   "final": {
+    "choice": "approve",
+    "priority": 9
+   }
+  }
+ ],
+ "decisions": [
+  {
+   "id": "dec-share-style",
+   "title": "How the share links look in each card",
+   "status": "needs-you",
+   "summary": "Text links row vs pill buttons vs single forward link",
+   "building": "Recommended: **A** — plain text links read well in every mail client (Gmail, Outlook, mobile) and add only one line per card. Emails can't run JavaScript, so a 'button' is always a styled link.",
+   "options": [
+    {
+     "label": "A. Text links row",
+     "caption": "lightest, one line, works everywhere",
+     "html": "<!doctype html><html><head><meta charset=\"utf-8\"><style>\nbody{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;margin:0;padding:20px;}\n.meta{color:#777;margin-top:0;font-size:14px}\n.card{border:1px solid #e1e4e8;border-radius:8px;padding:12px;margin-bottom:10px;}\n.t{font-weight:bold;font-size:15px}.s{color:#777;font-size:13px;margin:4px 0}\n.d{font-size:14px;margin-bottom:6px}a{color:#0366d6;font-size:13px}\n.pill{display:inline-block;border:1px solid #d0d7de;border-radius:12px;padding:2px 10px;margin-right:6px;font-size:12px;color:#24292f;text-decoration:none}\n.row{margin-top:6px;font-size:12px;color:#777}\n.box{border:1px dashed #d0d7de;border-radius:8px;padding:14px;background:#f6f8fa}\nul{margin:6px 0 0 18px;padding:0;font-size:14px}li{margin:4px 0}code{background:#eaeef2;padding:1px 4px;border-radius:4px;font-size:12px}\n</style></head><body><p class=\"meta\">Data Engineer &middot; 2026-11-28</p><div class=\"card\"><div class=\"t\">Data Engineer &mdash; Acme Corp</div>\n<div class=\"s\">Rome, Italy &middot; remote &middot; score 8/10</div>\n<div class=\"d\">Mid-level Data Engineer role, remote, Python and SQL required</div>\n<a href=\"#\">Apply &rarr;</a><div class=\"row\">Share: <a href=\"#\">LinkedIn</a> &middot; <a href=\"#\">WhatsApp</a> &middot; <a href=\"#\">Email</a></div></div><div class=\"card\"><div class=\"t\">Data Engineer &mdash; Acme Corp</div>\n<div class=\"s\">Rome, Italy &middot; remote &middot; score 8/10</div>\n<div class=\"d\">Mid-level Data Engineer role, remote, Python and SQL required</div>\n<a href=\"#\">Apply &rarr;</a><div class=\"row\">Share: <a href=\"#\">LinkedIn</a> &middot; <a href=\"#\">WhatsApp</a> &middot; <a href=\"#\">Email</a></div></div></body></html>",
+     "width": 640,
+     "height": 330
+    },
+    {
+     "label": "B. Pill buttons",
+     "caption": "more visible, a bit heavier; Outlook may square the corners",
+     "html": "<!doctype html><html><head><meta charset=\"utf-8\"><style>\nbody{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;margin:0;padding:20px;}\n.meta{color:#777;margin-top:0;font-size:14px}\n.card{border:1px solid #e1e4e8;border-radius:8px;padding:12px;margin-bottom:10px;}\n.t{font-weight:bold;font-size:15px}.s{color:#777;font-size:13px;margin:4px 0}\n.d{font-size:14px;margin-bottom:6px}a{color:#0366d6;font-size:13px}\n.pill{display:inline-block;border:1px solid #d0d7de;border-radius:12px;padding:2px 10px;margin-right:6px;font-size:12px;color:#24292f;text-decoration:none}\n.row{margin-top:6px;font-size:12px;color:#777}\n.box{border:1px dashed #d0d7de;border-radius:8px;padding:14px;background:#f6f8fa}\nul{margin:6px 0 0 18px;padding:0;font-size:14px}li{margin:4px 0}code{background:#eaeef2;padding:1px 4px;border-radius:4px;font-size:12px}\n</style></head><body><p class=\"meta\">Data Engineer &middot; 2026-11-28</p><div class=\"card\"><div class=\"t\">Data Engineer &mdash; Acme Corp</div>\n<div class=\"s\">Rome, Italy &middot; remote &middot; score 8/10</div>\n<div class=\"d\">Mid-level Data Engineer role, remote, Python and SQL required</div>\n<a href=\"#\">Apply &rarr;</a><div style=\"margin-top:8px\"><a class=\"pill\" href=\"#\">in Share</a><a class=\"pill\" href=\"#\">WhatsApp</a><a class=\"pill\" href=\"#\">&#9993; Email</a></div></div><div class=\"card\"><div class=\"t\">Data Engineer &mdash; Acme Corp</div>\n<div class=\"s\">Rome, Italy &middot; remote &middot; score 8/10</div>\n<div class=\"d\">Mid-level Data Engineer role, remote, Python and SQL required</div>\n<a href=\"#\">Apply &rarr;</a><div style=\"margin-top:8px\"><a class=\"pill\" href=\"#\">in Share</a><a class=\"pill\" href=\"#\">WhatsApp</a><a class=\"pill\" href=\"#\">&#9993; Email</a></div></div></body></html>",
+     "width": 640,
+     "height": 330
+    },
+    {
+     "label": "C. Single 'Forward' link",
+     "caption": "minimal: only a prefilled email to a friend",
+     "html": "<!doctype html><html><head><meta charset=\"utf-8\"><style>\nbody{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;margin:0;padding:20px;}\n.meta{color:#777;margin-top:0;font-size:14px}\n.card{border:1px solid #e1e4e8;border-radius:8px;padding:12px;margin-bottom:10px;}\n.t{font-weight:bold;font-size:15px}.s{color:#777;font-size:13px;margin:4px 0}\n.d{font-size:14px;margin-bottom:6px}a{color:#0366d6;font-size:13px}\n.pill{display:inline-block;border:1px solid #d0d7de;border-radius:12px;padding:2px 10px;margin-right:6px;font-size:12px;color:#24292f;text-decoration:none}\n.row{margin-top:6px;font-size:12px;color:#777}\n.box{border:1px dashed #d0d7de;border-radius:8px;padding:14px;background:#f6f8fa}\nul{margin:6px 0 0 18px;padding:0;font-size:14px}li{margin:4px 0}code{background:#eaeef2;padding:1px 4px;border-radius:4px;font-size:12px}\n</style></head><body><p class=\"meta\">Data Engineer &middot; 2026-11-28</p><div class=\"card\"><div class=\"t\">Data Engineer &mdash; Acme Corp</div>\n<div class=\"s\">Rome, Italy &middot; remote &middot; score 8/10</div>\n<div class=\"d\">Mid-level Data Engineer role, remote, Python and SQL required</div>\n<a href=\"#\">Apply &rarr;</a><span style=\"color:#777;font-size:13px\"> &middot; </span><a href=\"#\">Forward to a friend &#9993;</a></div><div class=\"card\"><div class=\"t\">Data Engineer &mdash; Acme Corp</div>\n<div class=\"s\">Rome, Italy &middot; remote &middot; score 8/10</div>\n<div class=\"d\">Mid-level Data Engineer role, remote, Python and SQL required</div>\n<a href=\"#\">Apply &rarr;</a><span style=\"color:#777;font-size:13px\"> &middot; </span><a href=\"#\">Forward to a friend &#9993;</a></div></body></html>",
+     "width": 640,
+     "height": 330
+    }
+   ],
+   "dependsOn": [
+    "intent-share"
+   ],
+   "thread": [],
+   "final": {
+    "answer": "B but share different is thw argument : linkedin whatapp and email",
+    "priority": 7
+   }
+  },
+  {
+   "id": "dec-nojobs-content",
+   "title": "What the no-jobs block contains",
+   "status": "needs-you",
+   "summary": "Personalized tips with real settings vs generic links",
+   "building": "Recommended: **A** — uses the real values from `file_config.env` (search_term, location, hours_old, score_config, city, work_from_home) and the run counts, so the advice is concrete. A prebuilt LinkedIn search URL repeats your search by hand over the last 7 days.",
+   "options": [
+    {
+     "label": "A. Personalized tips",
+     "caption": "counts + your current values + what to change + 2 links",
+     "html": "<!doctype html><html><head><meta charset=\"utf-8\"><style>\nbody{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;margin:0;padding:20px;}\n.meta{color:#777;margin-top:0;font-size:14px}\n.card{border:1px solid #e1e4e8;border-radius:8px;padding:12px;margin-bottom:10px;}\n.t{font-weight:bold;font-size:15px}.s{color:#777;font-size:13px;margin:4px 0}\n.d{font-size:14px;margin-bottom:6px}a{color:#0366d6;font-size:13px}\n.pill{display:inline-block;border:1px solid #d0d7de;border-radius:12px;padding:2px 10px;margin-right:6px;font-size:12px;color:#24292f;text-decoration:none}\n.row{margin-top:6px;font-size:12px;color:#777}\n.box{border:1px dashed #d0d7de;border-radius:8px;padding:14px;background:#f6f8fa}\nul{margin:6px 0 0 18px;padding:0;font-size:14px}li{margin:4px 0}code{background:#eaeef2;padding:1px 4px;border-radius:4px;font-size:12px}\n</style></head><body><p class=\"meta\">Data Engineer &middot; 2026-11-28</p><div class=\"box\"><div class=\"t\">No matching jobs today</div>\n<div class=\"d\" style=\"margin-top:6px\">0 jobs found in the last 24h for <b>Data Engineer</b> in <b>Italy</b> (score &ge; 6).</div>\n<div class=\"t\" style=\"font-size:14px;margin-top:10px\">Try this</div>\n<ul><li>Raise <code>hours_old</code> (now <b>24</b>) to 72 to look further back</li>\n<li>Lower <code>score_config</code> (now <b>6</b>) to 5</li>\n<li>Remove the <code>city</code> filter (now <b>Roma</b>) to see the whole country</li>\n<li>Set <code>work_from_home</code> to False (now <b>True</b>)</li></ul>\n<div class=\"t\" style=\"font-size:14px;margin-top:10px\">Search by hand</div>\n<ul><li><a href=\"#\">Same search on LinkedIn, last 7 days &rarr;</a></li>\n<li><a href=\"#\">How to tune your search (README) &rarr;</a></li></ul></div></body></html>",
+     "width": 640,
+     "height": 400
+    },
+    {
+     "label": "B. Generic links",
+     "caption": "short and static, same every time",
+     "html": "<!doctype html><html><head><meta charset=\"utf-8\"><style>\nbody{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;margin:0;padding:20px;}\n.meta{color:#777;margin-top:0;font-size:14px}\n.card{border:1px solid #e1e4e8;border-radius:8px;padding:12px;margin-bottom:10px;}\n.t{font-weight:bold;font-size:15px}.s{color:#777;font-size:13px;margin:4px 0}\n.d{font-size:14px;margin-bottom:6px}a{color:#0366d6;font-size:13px}\n.pill{display:inline-block;border:1px solid #d0d7de;border-radius:12px;padding:2px 10px;margin-right:6px;font-size:12px;color:#24292f;text-decoration:none}\n.row{margin-top:6px;font-size:12px;color:#777}\n.box{border:1px dashed #d0d7de;border-radius:8px;padding:14px;background:#f6f8fa}\nul{margin:6px 0 0 18px;padding:0;font-size:14px}li{margin:4px 0}code{background:#eaeef2;padding:1px 4px;border-radius:4px;font-size:12px}\n</style></head><body><p class=\"meta\">Data Engineer &middot; 2026-11-28</p><div class=\"box\"><div class=\"t\">No matching jobs today</div>\n<div class=\"d\" style=\"margin-top:6px\">Nothing matched your filters this run. Try a broader search.</div>\n<ul><li><a href=\"#\">LinkedIn job search &rarr;</a></li>\n<li><a href=\"#\">Tips to improve your job search &rarr;</a></li>\n<li><a href=\"#\">How to tune SnapplAI settings &rarr;</a></li></ul></div></body></html>",
+     "width": 640,
+     "height": 260
+    }
+   ],
+   "dependsOn": [
+    "intent-no-jobs-help"
+   ],
+   "thread": [],
+   "final": {
+    "choice": "A. Personalized tips",
+    "answer": "but i wanna linked on article and video 4 link and 2 video for improve job research",
+    "priority": 8
+   }
+  },
+  {
+   "id": "dec-badges",
+   "title": "Which badges",
+   "status": "needs-you",
+   "summary": "Status badges next to the existing static ones",
+   "building": "Recommended: **Status set** — CI workflow status (`ci.yml`), latest release, last commit, GitHub stars. All from shields.io/GitHub, zero code. A 'jobs found last run' badge needs stored run history (that's the excluded dedup/trend work), so it's not offered.",
+   "options": [
+    "Status set (CI, release, last commit, stars)",
+    "Status set + open issues + repo size",
+    "Only CI + release"
+   ],
+   "dependsOn": [
+    "intent-badges"
+   ],
+   "thread": [],
+   "final": {
+    "answer": "no wer dont do that",
+    "priority": 10
+   }
+  },
+  {
+   "id": "dec-git",
+   "title": "Where the work lands",
+   "status": "fyi",
+   "summary": "On branch `claude` from `dev`, uncommitted",
+   "building": "I create/rebase branch `claude` from `dev` and leave the changes **uncommitted** for your review (your global rule). Commit/PR only when you say so.",
+   "thread": [],
+   "final": {
+    "answer": "no do in dev directly",
+    "priority": 11
+   }
+  }
+ ],
+ "steps": [],
+ "finalVerify": [
+  {
+   "intent": "intent-no-crash",
+   "method": "unit",
+   "command": "pytest tests/test_ai_analyze.py tests/test_ai_summarize.py tests/test_smtp.py -v",
+   "expected": "All pass, including new empty-case tests"
+  },
+  {
+   "intent": "intent-no-jobs-help",
+   "method": "unit",
+   "command": "pytest tests/test_smtp.py -k no_jobs -v",
+   "expected": "HTML contains counts, real config values and the LinkedIn search URL"
+  },
+  {
+   "intent": "intent-share",
+   "method": "unit",
+   "command": "pytest tests/test_smtp.py -k share -v",
+   "expected": "Every card has the 3 encoded share links"
+  },
+  {
+   "intent": "intent-badges",
+   "method": "manual",
+   "command": "README preview",
+   "expected": "Badges render with live values"
+  },
+  {
+   "intent": "intent-no-crash",
+   "method": "suite",
+   "command": "pytest",
+   "expected": "Whole suite green (LLM tests need LLM_GEMINI; mocked ones run offline)"
+  }
+ ],
+ "diagram": {
+  "nodes": [
+   {
+    "id": "scrape",
+    "kind": "job",
+    "title": "job_scraper",
+    "sub": "may return 0 rows",
+    "card": "intent-no-crash",
+    "col": 1,
+    "row": 1
+   },
+   {
+    "id": "sum",
+    "kind": "agent",
+    "title": "agentic_summarize",
+    "sub": "guard empty + modality filter",
+    "card": "intent-no-crash",
+    "col": 2,
+    "row": 1
+   },
+   {
+    "id": "ana",
+    "kind": "agent",
+    "title": "agentic_analyze",
+    "sub": "always define job_all/count_id",
+    "card": "intent-no-crash",
+    "col": 3,
+    "row": 1
+   },
+   {
+    "id": "stats",
+    "kind": "data",
+    "title": "run stats",
+    "sub": "real counts + env values",
+    "card": "intent-no-jobs-help",
+    "col": 4,
+    "row": 1
+   },
+   {
+    "id": "mail",
+    "kind": "api",
+    "title": "send_email",
+    "sub": "matches or no-jobs",
+    "card": "intent-no-jobs-help",
+    "col": 4,
+    "row": 2
+   },
+   {
+    "id": "cards",
+    "kind": "screen",
+    "title": "Job cards",
+    "sub": "+ share links",
+    "card": "dec-share-style",
+    "col": 3,
+    "row": 2
+   },
+   {
+    "id": "nojobs",
+    "kind": "screen",
+    "title": "No-jobs block",
+    "sub": "tips + LinkedIn link",
+    "card": "dec-nojobs-content",
+    "col": 5,
+    "row": 2
+   },
+   {
+    "id": "readme",
+    "kind": "external",
+    "title": "README badges",
+    "sub": "shields.io, live",
+    "card": "dec-badges",
+    "col": 1,
+    "row": 2
+   }
+  ],
+  "edges": [
+   [
+    "scrape",
+    "sum"
+   ],
+   [
+    "sum",
+    "ana"
+   ],
+   [
+    "ana",
+    "stats"
+   ],
+   [
+    "stats",
+    "mail"
+   ],
+   [
+    "mail",
+    "cards",
+    "jobs"
+   ],
+   [
+    "mail",
+    "nojobs",
+    "0 jobs"
+   ],
+   [
+    "scrape",
+    "mail",
+    "0 rows: skip LLM"
+   ]
+  ]
+ },
+ "finalized": "2026-11-28",
+ "finalRound": 1
+}
