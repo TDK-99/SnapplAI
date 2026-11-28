@@ -7,9 +7,10 @@ from dotenv import load_dotenv
 import pandas as pd
 from io import BytesIO
 from datetime import datetime
+from urllib.parse import quote
 
 
-hour= datetime.now().strftime("%H") 
+hour= datetime.now().strftime("%H")
 
 today= date.today()
 
@@ -17,6 +18,110 @@ load_dotenv(".env", override=True)
 load_dotenv("your_cv_config/file_config.env", override=True)
 
 
+# Curated reading/watching list shown when a run has no matching jobs.
+JOB_SEARCH_RESOURCES = [
+    ("article", "Find jobs on LinkedIn: best practices (LinkedIn Help)",
+     "https://www.linkedin.com/help/linkedin/answer/110912"),
+    ("article", "How to use LinkedIn to search for a job (tech.co)",
+     "https://tech.co/news/how-to-use-linkedin-to-job-search"),
+    ("article", "What's the quickest way to find a job? 13 tips (Jobscan)",
+     "https://www.jobscan.co/blog/whats-the-quickest-way-to-find-a-job-13-tips/"),
+    ("article", "How to get a job fast: quick tips for job seekers (Coursera)",
+     "https://www.coursera.org/articles/how-to-get-a-job-fast"),
+    ("video", "How to use LinkedIn: top tips (Career.io)",
+     "https://www.youtube.com/watch?v=wnXFqxLvKQU"),
+    ("video", "How to network on LinkedIn & land a new job fast (AdviceWithErin)",
+     "https://www.youtube.com/watch?v=Q41b3OBcE0c"),
+]
+
+def _linkedin_search_urls():
+    """Same search as this run, on LinkedIn, last 7 days, one URL per location."""
+    keywords = os.getenv("search_term") or ""
+    locations = [loc.strip() for loc in (os.getenv("location") or "").split(",") if loc.strip()]
+    if not locations:
+        locations = [""]
+    return [
+        (loc, f"https://www.linkedin.com/jobs/search/?keywords={quote(keywords)}&location={quote(loc)}&f_TPR=r604800")
+        for loc in locations
+    ]
+
+
+def _settings_tips():
+    """Concrete tips built from the real search settings of this run."""
+    tips = []
+    hours_old = os.getenv("hours_old")
+    if hours_old:
+        tips.append(f"Raise hours_old (now {hours_old}) to look further back in time")
+    score = os.getenv("score_config")
+    if score:
+        tips.append(f"Lower score_config (now {score}) to accept partial matches")
+    city = os.getenv("city")
+    if city:
+        tips.append(f"Remove the city filter (now {city}) to see the whole country")
+    if os.getenv("work_from_home") == "True":
+        tips.append("Set work_from_home to False (now True) to include on-site roles")
+    if os.getenv("remote_only") == "True":
+        tips.append("Set remote_only to False (now True) to include hybrid and on-site roles")
+    return tips
+
+
+def _stats_sentence(stats):
+    if not stats:
+        return "Nothing matched your filters in this run."
+    return (
+        f"{stats.get('scraped', 0)} jobs scraped · {stats.get('after_work_mode', 0)} after the work-mode filter · "
+        f"{stats.get('after_city', 0)} after the location filter · {stats.get('matched', 0)} with score ≥ "
+        f"{os.getenv('score_config') or '?'}."
+    )
+
+
+def _no_jobs_plain(stats):
+    lines = ["No matching jobs today.", _stats_sentence(stats), ""]
+    tips = _settings_tips()
+    if tips:
+        lines.append("Try this (edit your_cv_config/file_config.env):")
+        lines += [f"- {tip}" for tip in tips]
+        lines.append("")
+    lines.append("Search by hand:")
+    lines += [f"- Same search on LinkedIn ({loc or 'any location'}, last 7 days): {url}" for loc, url in _linkedin_search_urls()]
+    lines.append("")
+    lines.append("Improve your job search:")
+    lines += [f"- [{kind}] {title}: {url}" for kind, title, url in JOB_SEARCH_RESOURCES]
+    return "\n".join(lines) + "\n"
+
+
+def _no_jobs_html(stats):
+    tips = _settings_tips()
+    tips_html = ""
+    if tips:
+        tips_html = (
+            '<div style="font-weight:bold; font-size:14px; margin-top:10px;">Try this</div>'
+            '<div style="color:#777; font-size:12px;">Edit your_cv_config/file_config.env</div>'
+            '<ul style="margin:6px 0 0 18px; padding:0; font-size:14px;">'
+            + "".join(f'<li style="margin:4px 0;">{html.escape(tip)}</li>' for tip in tips)
+            + "</ul>"
+        )
+    search_html = "".join(
+        f'<li style="margin:4px 0;"><a href="{html.escape(url, quote=True)}">'
+        f'Same search on LinkedIn ({html.escape(loc or "any location")}, last 7 days) &rarr;</a></li>'
+        for loc, url in _linkedin_search_urls()
+    )
+    resources_html = "".join(
+        f'<li style="margin:4px 0;"><a href="{html.escape(url, quote=True)}">{html.escape(title)}</a>'
+        f'{" &#9654;" if kind == "video" else ""}</li>'
+        for kind, title, url in JOB_SEARCH_RESOURCES
+    )
+    return f"""\
+    <div style="border:1px dashed #d0d7de; border-radius:8px; padding:14px; background:#f6f8fa;">
+      <div style="font-weight:bold; font-size:15px;">No matching jobs today</div>
+      <div style="font-size:14px; margin-top:6px;">{html.escape(_stats_sentence(stats))}</div>
+      {tips_html}
+      <div style="font-weight:bold; font-size:14px; margin-top:10px;">Search by hand</div>
+      <ul style="margin:6px 0 0 18px; padding:0; font-size:14px;">{search_html}</ul>
+      <div style="font-weight:bold; font-size:14px; margin-top:10px;">Improve your job search</div>
+      <ul style="margin:6px 0 0 18px; padding:0; font-size:14px;">{resources_html}</ul>
+    </div>
+"""
 
 
 def _job_plain_block(job):
@@ -39,11 +144,13 @@ def _job_html_card(job):
 """
 
 
-def send_email(jobs,job_all,report):
+def send_email(jobs,job_all,report,stats=None):
+    # `stats` holds the real per-stage counts of this run (see main.py); it is
+    # optional so callers without it still get the no-jobs block.
 
-    if isinstance(jobs, str):
-        body = f" RESULT:\n    {jobs}\n\n    "
-        jobs_html = f"<p>{html.escape(jobs)}</p>"
+    if isinstance(jobs, str) or not jobs:
+        body = "RESULT:\n\n" + _no_jobs_plain(stats)
+        jobs_html = _no_jobs_html(stats)
     else:
         body = "RESULT:\n\n" + "\n".join(_job_plain_block(job) for job in jobs)
         jobs_html = "".join(_job_html_card(job) for job in jobs)
