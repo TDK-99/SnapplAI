@@ -87,3 +87,23 @@ def test_send_email_no_jobs_string_without_stats(mock_smtp, monkeypatch):
     assert "No matching jobs today" in html_part
     assert "Nothing matched your filters" in html_part
 
+
+@patch("smtplib.SMTP_SSL")
+def test_send_email_share_links(mock_smtp, monkeypatch):
+    _set_search_env(monkeypatch)
+    job = {
+        "score": 8, "location": "Italy", "city": "Rome", "company": "Acme & Co",
+        "role": "Data Engineer", "work_mode": "remote", "a_summirize": "Good fit",
+        "apply_link": "https://www.linkedin.com/jobs/view/123?a=1&b=2",
+    }
+
+    send_email([job, dict(job, role="Analyst")], pd.DataFrame([job]), b"report")
+
+    html_part, _ = _sent_html(mock_smtp)
+    encoded = "https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F123%3Fa%3D1%26b%3D2"
+    assert html_part.count("linkedin.com/sharing/share-offsite/?url=" + encoded) == 2
+    assert html_part.count("https://wa.me/?text=") == 2
+    assert html_part.count("mailto:?subject=") == 2
+    assert "Acme%20%26%20Co" in html_part
+    assert 'href="https://www.linkedin.com/jobs/view/123?a=1&amp;b=2"' in html_part
+    assert "No matching jobs today" not in html_part

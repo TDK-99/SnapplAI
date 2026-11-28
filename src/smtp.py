@@ -34,6 +34,33 @@ JOB_SEARCH_RESOURCES = [
      "https://www.youtube.com/watch?v=Q41b3OBcE0c"),
 ]
 
+_PILL_STYLE = (
+    "display:inline-block; border:1px solid #d0d7de; border-radius:12px; "
+    "padding:2px 10px; margin-right:6px; font-size:12px; color:#24292f; "
+    "text-decoration:none;"
+)
+
+
+def _share_urls(job):
+    """Prefilled share URLs (LinkedIn, WhatsApp, email) for one job."""
+    link = str(job["apply_link"])
+    text = f"{job['role']} at {job['company']}: {link}"
+    subject = f"{job['role']} - {job['company']}"
+    return [
+        ("LinkedIn", f"https://www.linkedin.com/sharing/share-offsite/?url={quote(link, safe='')}"),
+        ("WhatsApp", f"https://wa.me/?text={quote(text, safe='')}"),
+        ("Email", f"mailto:?subject={quote(subject, safe='')}&body={quote(text, safe='')}"),
+    ]
+
+
+def _share_pills_html(job):
+    pills = "".join(
+        f'<a href="{html.escape(url, quote=True)}" style="{_PILL_STYLE}">{label}</a>'
+        for label, url in _share_urls(job)
+    )
+    return f'<div style="margin-top:8px;"><span style="color:#777; font-size:12px; margin-right:6px;">Share:</span>{pills}</div>'
+
+
 def _linkedin_search_urls():
     """Same search as this run, on LinkedIn, last 7 days, one URL per location."""
     keywords = os.getenv("search_term") or ""
@@ -140,6 +167,7 @@ def _job_html_card(job):
       <div style="color:#777; font-size:13px; margin:4px 0;">{html.escape(str(job['city']))}, {html.escape(str(job['location']))} &middot; {html.escape(str(job['work_mode']))} &middot; score {job['score']}/10</div>
       <div style="font-size:14px; margin-bottom:6px;">{html.escape(str(job['a_summirize']))}</div>
       <a href="{html.escape(str(job['apply_link']), quote=True)}" style="font-size:13px;">Apply &rarr;</a>
+      {_share_pills_html(job)}
     </div>
 """
 
