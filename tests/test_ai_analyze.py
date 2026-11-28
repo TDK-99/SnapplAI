@@ -96,3 +96,35 @@ def test_agentic_analyze_processes_columns(
     assert "a_summirize" in result.columns
 
     mock_sleep.assert_called_once_with(7)
+
+@patch("src.ai_agents.PdfReader")
+@patch("src.ai_agents.generate_content_resilient")
+def test_agentic_analyze_empty_jobs_returns_empty(mock_generate, mock_pdf_reader):
+    from src.ai_agents import agentic_analyze
+    jobs, job_all, count_id = agentic_analyze(pd.DataFrame())
+
+    assert jobs == []
+    assert job_all.empty
+    assert count_id == 0
+    mock_generate.assert_not_called()
+    mock_pdf_reader.assert_not_called()
+
+
+@patch.dict(environ, {"dir_cv": "fake.pdf", "score_config": "9", "city": "Roma", "country_no": ""})
+@patch("src.ai_agents.PdfReader")
+@patch("src.ai_agents.time.sleep")
+@patch("src.ai_agents.generate_content_resilient")
+def test_agentic_analyze_nothing_above_score(
+    mock_generate, mock_sleep, mock_pdf_reader, fake_jobs, fake_api_response
+):
+    mock_pdf_reader.return_value.pages = [MagicMock(extract_text=lambda: "Fake CV content")]
+    mock_response = MagicMock()
+    mock_response.text = json.dumps(fake_api_response)  # score 8 < score_config 9
+    mock_generate.return_value = mock_response
+
+    from src.ai_agents import agentic_analyze
+    jobs, job_all, count_id = agentic_analyze(fake_jobs)
+
+    assert jobs == []
+    assert len(job_all) == 1
+    assert count_id == 0

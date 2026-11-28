@@ -31,6 +31,9 @@ def agentic_summarize(jobs): # summirize the description and create an output of
 
     load_dotenv(".env", override=True)
 
+    # Nothing scraped: skip the LLM calls and the analytics on empty columns.
+    if jobs.empty:
+        return jobs, b"=== Job Search Analytics ===\n\nNo jobs scraped in this run."
 
     for index, row in jobs.iterrows():
         response = generate_content_resilient(
@@ -114,6 +117,10 @@ def agentic_summarize(jobs): # summirize the description and create an output of
 
 
 def agentic_analyze(jobs): # agentic ai that compare your cv with the output of summarize for define an analisys for give a score
+    # Every job was filtered out upstream (e.g. by work mode): nothing to score.
+    if jobs.empty:
+        return [], pd.DataFrame(), 0
+
     reader = PdfReader(os.getenv("dir_cv"))
     cv = ""
     for page in reader.pages:
@@ -170,7 +177,11 @@ def agentic_analyze(jobs): # agentic ai that compare your cv with the output of 
     
 
     if "score" not in jobs_score.columns:
-        jobs_score = "No matching jobs found, try broader search filters."
+        # No job was scored: return empty results so send_email shows the
+        # no-jobs block instead of crashing on undefined job_all/count_id.
+        jobs_score = []
+        job_all = pd.DataFrame()
+        count_id = 0
     else:
         if not os.getenv("city"):
             jobs_score
@@ -188,7 +199,7 @@ def agentic_analyze(jobs): # agentic ai that compare your cv with the output of 
         jobs_score = jobs_score[jobs_score["score"]>=int(os.getenv("score_config"))]
         jobs_score = jobs_score[["score", "location", "city", "company", "role", "work_mode", "a_summirize", "apply_link"]]
         
-        count_id =jobs_score["role"].count()
+        count_id = int(jobs_score["role"].count())
         jobs_score = jobs_score.to_dict(orient="records")
 
         

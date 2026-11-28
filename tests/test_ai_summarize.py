@@ -84,3 +84,14 @@ def test_agentic_summarize_processes_columns(
     assert "modality" in result.columns
 
     mock_sleep.assert_called_once_with(7)
+
+@patch("src.ai_agents.time.sleep")
+@patch("src.ai_agents.generate_content_resilient")
+def test_agentic_summarize_empty_scrape_skips_llm(mock_generate, mock_sleep):
+    from src.ai_agents import agentic_summarize
+    result, report = agentic_summarize(pd.DataFrame())
+
+    assert result.empty
+    assert isinstance(report, bytes)
+    assert b"No jobs scraped" in report
+    mock_generate.assert_not_called()
