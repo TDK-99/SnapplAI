@@ -86,6 +86,9 @@ Each job in the email is ranked by fit score and includes:
 - city, company, role, and work mode
 - a one-line AI summary explaining the match
 - a direct apply link to the LinkedIn listing
+- share buttons (LinkedIn, WhatsApp, email) prefilled with the role, company and link
+
+No matches in a run? You still get an email: it shows how many jobs each filter removed, concrete tips built from your current settings (e.g. raise `hours_old`, lower `score_config`), the same search on LinkedIn, and a short list of articles and videos to improve your job search.
 
 Two attachments complete the report: a filtered Excel with all scraped jobs, and an analytics .txt summarizing the batch.
 
@@ -93,6 +96,9 @@ Two attachments complete the report: a filtered Excel with all scraped jobs, and
 ---
  
 ## 🚀 Setup
+
+https://github.com/user-attachments/assets/eca9adf0-cbe4-4d1c-b250-d76eccfbe799
+
  
 1. Get a free API key from [Google AI Studio](https://aistudio.google.com/apikey)
 2. Generate an app password for your email (e.g. [Gmail App Password](https://myaccount.google.com/apppasswords)). For non-Gmail providers, set `SMTP_HOST`/`SMTP_PORT` in `.env` — e.g. Outlook/Office365 uses `smtp.office365.com` on port `587` (STARTTLS); Gmail defaults to `smtp.gmail.com` on `465` (SSL).
@@ -139,6 +145,7 @@ SnapplAI/
 ├── tests/
 │   ├── test_ai_analyze.py  # Unit test for AI analysis agent
 │   ├── test_job_scraper.py # Unit test for the LinkedIn scraper
+│   ├── test_generate_resilient.py # Unit test for resilian llm api
 │   ├── test_ai_summarize.py # Unit test for AI summarize agent
 │   ├── test_pydantic.py    # Unit test for pydantic validation
 │   └── test_smtp.py        # Unit test for SMTP email sending
