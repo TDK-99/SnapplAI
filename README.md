@@ -86,6 +86,9 @@ Each job in the email is ranked by fit score and includes:
 - city, company, role, and work mode
 - a one-line AI summary explaining the match
 - a direct apply link to the LinkedIn listing
+- share buttons (LinkedIn, WhatsApp, email) prefilled with the role, company and link
+
+No matches in a run? You still get an email: it shows how many jobs each filter removed, concrete tips built from your current settings (e.g. raise `hours_old`, lower `score_config`), the same search on LinkedIn, and a short list of articles and videos to improve your job search.
 
 Two attachments complete the report: a filtered Excel with all scraped jobs, and an analytics .txt summarizing the batch.
 
